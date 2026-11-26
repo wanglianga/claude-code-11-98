@@ -1,0 +1,37 @@
+services:
+  db:
+    image: postgres:18
+    container_name: fab-dispatch-db
+    environment:
+      POSTGRES_DB: fabdispatch
+      POSTGRES_USER: fab
+      POSTGRES_PASSWORD: fabpass123
+      TZ: Asia/Shanghai
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fab -d fabdispatch"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: fab-dispatch-app
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      FAB_DB_URL: jdbc:postgresql://db:5432/fabdispatch
+      FAB_DB_USER: fab
+      FAB_DB_PASSWORD: fabpass123
+      TZ: Asia/Shanghai
+    ports:
+      - "8080:8080"
+
+volumes:
+  pgdata:

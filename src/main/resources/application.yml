@@ -1,0 +1,47 @@
+server:
+  port: 8080
+  shutdown: graceful
+
+spring:
+  application:
+    name: fab-dispatch
+  datasource:
+    # 本地开发默认指向容器内预装 PostgreSQL 的 dispatch98 库；
+    # Docker Compose 通过环境变量覆盖为 db 服务。
+    url: ${FAB_DB_URL:jdbc:postgresql://127.0.0.1:5432/dispatch98}
+    username: ${FAB_DB_USER:ccdev}
+    password: ${FAB_DB_PASSWORD:ccdev}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 30
+      connection-timeout: 5000
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:schema.sql
+      continue-on-error: false
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+    time-zone: Asia/Shanghai
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: alpha
+    persist-authorization: true
+  default-flat-param-object: true
+
+app:
+  auth:
+    # 会话 token 有效期（小时）
+    session-hours: 12
+  scheduling:
+    default-horizon-hours: 72
+
+logging:
+  level:
+    com.example.fabdispatch: INFO

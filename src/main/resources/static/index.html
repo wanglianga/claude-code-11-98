@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>晶圆派工 · 开炉执行模拟控制台</title>
+<style>
+  :root { --bg:#0f172a; --panel:#ffffff; --ink:#0f172a; --muted:#64748b; --line:#e2e8f0;
+          --blue:#2563eb; --green:#16a34a; --red:#dc2626; --amber:#d97706; --slate:#475569; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+         background:#f1f5f9; color:var(--ink); }
+  header { background:linear-gradient(90deg,#0f172a,#1e3a8a); color:#fff; padding:12px 22px;
+           display:flex; align-items:center; gap:18px; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; }
+  header .who { font-size:13px; opacity:.9; }
+  header a { color:#bfdbfe; font-size:13px; text-decoration:none; }
+  .login-bar { display:flex; gap:8px; align-items:center; margin-left:auto; flex-wrap:wrap; }
+  input,select,button,textarea { font-size:13px; padding:7px 10px; border:1px solid var(--line);
+          border-radius:7px; background:#fff; }
+  button { cursor:pointer; background:#f8fafc; font-weight:600; }
+  button:hover { border-color:var(--blue); color:var(--blue); }
+  button.primary { background:var(--blue); color:#fff; border-color:var(--blue); }
+  button.success { background:var(--green); color:#fff; border-color:var(--green); }
+  button.danger  { background:var(--red); color:#fff; border-color:var(--red); }
+  button.warn    { background:var(--amber); color:#fff; border-color:var(--amber); }
+  button.mini { padding:3px 8px; font-size:12px; }
+  .wrap { max-width:1280px; margin:18px auto; padding:0 16px; }
+  .tabs { display:flex; gap:6px; margin-bottom:14px; flex-wrap:wrap; }
+  .tabs button { border-radius:999px; padding:8px 18px; }
+  .tabs button.active { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .grid { display:grid; grid-template-columns: 340px 1fr; gap:14px; }
+  @media (max-width: 980px){ .grid { grid-template-columns:1fr; } }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px;
+          box-shadow:0 1px 2px rgba(15,23,42,.05); margin-bottom:14px; }
+  .card h2 { font-size:15px; margin:0 0 12px; display:flex; align-items:center; gap:8px; }
+  label.f { display:block; font-size:12px; color:var(--muted); margin:8px 0 4px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  table { border-collapse:collapse; width:100%; font-size:12.5px; }
+  th,td { border-bottom:1px solid var(--line); padding:7px 8px; text-align:left; vertical-align:top; }
+  th { background:#f8fafc; color:var(--slate); font-weight:700; white-space:nowrap; }
+  .tag { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; }
+  .t-CONFIRMED{background:#dbeafe;color:#1d4ed8;} .t-CLAIMED{background:#fef3c7;color:#92400e;}
+  .t-RUNNING{background:#dcfce7;color:#166534;} .t-COMPLETED{background:#e2e8f0;color:#334155;}
+  .t-INVALIDATED,.t-CANCELLED{background:#fee2e2;color:#991b1b;} .t-RESCHEDULED{background:#ede9fe;color:#5b21b6;}
+  .t-READY{background:#dcfce7;color:#166534;} .t-PAUSED_HELD{background:#ffedd5;color:#9a3412;}
+  .t-IN_RUN{background:#dbeafe;color:#1e40af;} .t-FROZEN{background:#fee2e2;color:#991b1b;}
+  .t-BOUND{background:#e0e7ff;color:#3730a3;} .t-PROCESSING{background:#cffafe;color:#155e75;}
+  .t-RELEASED{background:#f1f5f9;color:#64748b;}
+  .muted{color:var(--muted);font-size:12px;}
+  .ok{color:var(--green);font-weight:700;} .err{color:var(--red);font-weight:700;}
+  pre.out { background:#0b1220; color:#d1fae5; padding:12px; border-radius:9px; font-size:12px;
+            overflow:auto; max-height:420px; white-space:pre-wrap; word-break:break-word; }
+  .prop { border:1px solid var(--line); border-radius:10px; padding:12px; margin-bottom:10px; }
+  .prop h3 { margin:0 0 6px; font-size:14px; }
+  .ratio { height:8px; background:#e2e8f0; border-radius:99px; overflow:hidden; margin:6px 0; }
+  .ratio > i { display:block; height:100%; background:linear-gradient(90deg,#60a5fa,#16a34a); }
+  ul.why { margin:6px 0 0; padding-left:18px; } ul.why li { font-size:12px; color:#334155; margin:2px 0; }
+  .toast { position:fixed; right:18px; bottom:18px; max-width:420px; z-index:99; }
+  .toast div { background:#111827; color:#fff; padding:10px 14px; border-radius:9px; margin-top:8px;
+               font-size:13px; box-shadow:0 8px 24px rgba(0,0,0,.25); white-space:pre-wrap; }
+  .toast div.bad { background:#991b1b; }
+  .pill-actions button { margin:2px 4px 2px 0; }
+  .hide { display:none; }
+  .kpi { display:flex; gap:10px; flex-wrap:wrap; }
+  .kpi .k { background:#f8fafc; border:1px solid var(--line); border-radius:10px; padding:10px 14px; min-width:110px; }
+  .kpi .k b { font-size:20px; display:block; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🏭 晶圆派工 · 开炉执行模拟控制台</h1>
+  <span class="who" id="who">未登录</span>
+  <a href="/swagger-ui/index.html" target="_blank">Swagger UI</a>
+  <a href="/v3/api-docs" target="_blank">OpenAPI JSON</a>
+  <div class="login-bar">
+    <input id="username" placeholder="账号" value="scheduler" style="width:120px"/>
+    <input id="password" type="password" placeholder="密码" value="scheduler123" style="width:120px"/>
+    <button class="primary" onclick="doLogin()">登录</button>
+    <button class="mini" onclick="quick('scheduler','scheduler123')">调度</button>
+    <button class="mini" onclick="quick('operator','operator123')">机台</button>
+    <button class="mini" onclick="quick('quality','quality123')">质量</button>
+    <button class="mini" onclick="quick('admin','admin123')">管理员</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="tabs">
+    <button data-tab="equip" class="active" onclick="showTab('equip')">🛠 设备模拟端</button>
+    <button data-tab="sched" onclick="showTab('sched')">🧮 调度试排/确认</button>
+    <button data-tab="qa" onclick="showTab('qa')">🔬 质量处置</button>
+    <button data-tab="query" onclick="showTab('query')">📊 占用/履历/进度/待办</button>
+  </div>
+
+  <!-- ================= 设备模拟端 ================= -->
+  <section id="tab-equip">
+    <div class="card">
+      <h2>设备领取与回执 <button class="mini" onclick="loadRuns()">刷新炉次</button>
+        <label class="muted"><input type="checkbox" id="autoRefresh" checked/> 5秒自动刷新</label>
+      </h2>
+      <p class="muted">流程：调度确认(CONFIRMED) → 设备领取(CLAIMED) → 开工回执(RUNNING) → 完工回执(COMPLETED)。
+        每个炉次记住自己的回执号，可点“重传”验证幂等。上一炉没有完工回执时，下一炉领取会被拒绝。</p>
+      <div id="runCards"></div>
+    </div>
+  </section>
+
+  <!-- ================= 调度 ================= -->
+  <section id="tab-sched" class="hide">
+    <div class="grid">
+      <div>
+        <div class="card">
+          <h2>试排参数</h2>
+          <label class="f">炉管（可留空=全部）</label>
+          <select id="tr-furnace" style="width:100%"></select>
+          <label class="f">策略</label>
+          <select id="tr-mode" style="width:100%">
+            <option value="WAIT_COMPATIBLE">WAIT_COMPATIBLE 截止内等兼容批合炉（省炉次）</option>
+            <option value="IMMEDIATE">IMMEDIATE 立即开不足满载炉（更早完成）</option>
+          </select>
+          <label class="f">批次号（逗号分隔，留空=全部 READY 批次）</label>
+          <textarea id="tr-lots" rows="3" style="width:100%" placeholder="LOT-A,LOT-B"></textarea>
+          <label class="f">基准时刻 asOf（可留空=当前时间）</label>
+          <input id="tr-asof" type="datetime-local" style="width:100%"/>
+          <div class="row" style="margin-top:12px">
+            <button class="primary" onclick="doTrial()">开始试排</button>
+            <button class="mini" onclick="fillSample('IMMEDIATE')">样例:立即开A</button>
+            <button class="mini" onclick="fillSample('WAIT_COMPATIBLE')">样例:等B合炉</button>
+          </div>
+        </div>
+        <div class="card">
+          <h2>炉次列表 <button class="mini" onclick="loadSchedRuns()">刷新</button></h2>
+          <select id="runStatus" onchange="loadSchedRuns()" style="width:100%;margin-bottom:8px">
+            <option value="ALL">全部状态</option>
+            <option value="CONFIRMED">CONFIRMED</option>
+            <option value="CLAIMED">CLAIMED</option>
+            <option value="RUNNING">RUNNING</option>
+            <option value="COMPLETED">COMPLETED</option>
+            <option value="INVALIDATED">INVALIDATED</option>
+          </select>
+          <div id="schedRuns" style="max-height:420px;overflow:auto"></div>
+        </div>
+      </div>
+      <div>
+        <div class="card">
+          <h2>试排结果</h2>
+          <div id="trialSummary" class="muted">尚未试排</div>
+          <div id="trialProps" style="margin-top:10px"></div>
+          <div id="trialUnsched"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 质量 ================= -->
+  <section id="tab-qa" class="hide">
+    <div class="grid">
+      <div>
+        <div class="card">
+          <h2>开工前冻结</h2>
+          <label class="f">批次号</label><input id="fz-lot" style="width:100%" placeholder="LOT-QA-FROZEN"/>
+          <label class="f">原因</label><input id="fz-reason" style="width:100%"/>
+          <button class="danger" style="margin-top:10px" onclick="doFreeze()">冻结批次</button>
+        </div>
+        <div class="card">
+          <h2>运行中暂停（批次保留炉内）</h2>
+          <label class="f">批次号（须 IN_RUN）</label><input id="ps-lot" style="width:100%"/>
+          <label class="f">原因</label><input id="ps-reason" style="width:100%"/>
+          <button class="warn" style="margin-top:10px" onclick="doPause()">炉内暂停</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>质量单 / 处置 <button class="mini" onclick="loadHolds()">刷新 OPEN 质量单</button></h2>
+        <div id="holds"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 查询 ================= -->
+  <section id="tab-query" class="hide">
+    <div class="card">
+      <h2>看板</h2>
+      <div class="row"><button onclick="loadDashboard()">刷看看板</button></div>
+      <div id="dash" class="kpi" style="margin-top:10px"></div>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <h2>核对查询</h2>
+        <label class="f">批次履历</label>
+        <div class="row"><input id="q-lot" placeholder="LOT-A" style="flex:1"/>
+          <button onclick="qHistory()">查履历</button></div>
+        <label class="f">订单进度</label>
+        <div class="row"><input id="q-order" placeholder="MO-SAMPLE-01" style="flex:1"/>
+          <button onclick="qOrder()">查进度</button></div>
+        <label class="f">炉管占用</label>
+        <div class="row"><input id="q-furnace" placeholder="F-OX-25" style="flex:1"/>
+          <button onclick="qOcc()">查占用</button></div>
+        <div class="row" style="margin-top:8px">
+          <button class="mini" onclick="qLots('READY')">READY 可派工批次</button>
+          <button class="mini" onclick="qTodos()">异常待办</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>结果</h2>
+        <pre class="out" id="q-out">点左侧按钮查看 JSON…</pre>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+let TOKEN = localStorage.getItem('fab_token') || '';
+let ACTOR = JSON.parse(localStorage.getItem('fab_actor') || 'null');
+let LAST_TRIAL_NO = null;
+const RECEIPTS = {};   // runNo -> {start, complete}
+let timer = null;
+
+function toast(msg, bad) {
+  const box = $('toast'); const d = document.createElement('div');
+  if (bad) d.className = 'bad';
+  d.textContent = msg; box.appendChild(d);
+  setTimeout(() => d.remove(), 6000);
+}
+
+async function api(method, path, body) {
+  const opt = { method, headers: { 'Accept': 'application/json' } };
+  if (TOKEN) opt.headers['Authorization'] = 'Bearer ' + TOKEN;
+  if (body !== undefined) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+  let st, data;
+  try {
+    const r = await fetch(path, opt); st = r.status;
+    const txt = await r.text(); data = txt ? JSON.parse(txt) : {};
+  } catch (e) { toast('网络错误: ' + e, true); throw e; }
+  if (st >= 400) {
+    toast(`${st} ${data.errorCode||''}\n${data.message||''}`, true);
+    throw data;
+  }
+  return data;
+}
+
+async function doLogin() {
+  try {
+    const d = await api('POST', '/api/auth/login',
+      { username: $('username').value, password: $('password').value });
+    TOKEN = d.token; ACTOR = d.actor;
+    localStorage.setItem('fab_token', TOKEN);
+    localStorage.setItem('fab_actor', JSON.stringify(ACTOR));
+    renderWho(); await initData(); toast('登录成功：' + ACTOR.displayName + ' / ' + ACTOR.role);
+  } catch (e) {}
+}
+async function quick(u, p) { $('username').value = u; $('password').value = p; await doLogin(); }
+function logout() { TOKEN=''; ACTOR=null; localStorage.clear(); renderWho(); }
+function renderWho() {
+  $('who').innerHTML = ACTOR
+    ? `当前：<b>${ACTOR.displayName}</b>（${ACTOR.role}） <a href="javascript:logout()">退出</a>`
+    : '未登录（可点右上角色快捷登录）';
+}
+
+function showTab(t) {
+  document.querySelectorAll('.tabs button').forEach(b =>
+    b.classList.toggle('active', b.dataset.tab === t));
+  ['equip','sched','qa','query'].forEach(x => $('tab-' + x).classList.toggle('hide', x !== t));
+  if (t === 'equip') loadRuns();
+  if (t === 'sched') { loadFurnaceOptions(); loadSchedRuns(); }
+  if (t === 'qa') loadHolds();
+  if (t === 'query') loadDashboard();
+}
+
+async function initData() {
+  await loadFurnaceOptions();
+  loadRuns();
+  if ($('tab-qa') && !$('tab-qa').classList.contains('hide')) loadHolds();
+}
+
+async function loadFurnaceOptions() {
+  try {
+    const fs = await api('GET', '/api/master/furnaces');
+    $('tr-furnace').innerHTML = '<option value="">（全部炉管）</option>' +
+      fs.map(f => `<option value="${f.furnaceNo}">${f.furnaceNo} · ${f.capacityWafers}片 · ${f.supportedRecipes.join('/')}</option>`).join('');
+  } catch (e) {}
+}
+
+function fillSample(mode) {
+  $('tr-furnace').value = 'F-OX-25';
+  $('tr-lots').value = 'LOT-A,LOT-B';
+  $('tr-mode').value = mode;
+}
+
+// --------------------------------------------------------------- 调度试排
+async function doTrial() {
+  const lots = $('tr-lots').value.split(',').map(s => s.trim()).filter(Boolean);
+  const body = { mode: $('tr-mode').value };
+  if ($('tr-furnace').value) body.furnaceNo = $('tr-furnace').value;
+  if (lots.length) body.lotNos = lots;
+  if ($('tr-asof').value) body.asOf = new Date($('tr-asof').value).toISOString();
+  try {
+    const d = await api('POST', '/api/scheduling/trials', body);
+    LAST_TRIAL_NO = d.trialNo;
+    $('trialSummary').innerHTML =
+      `试排号 <b>${d.trialNo}</b> · 策略 ${d.mode} · 建议 ${d.summary.proposalRuns} 炉 / ` +
+      `排入 ${d.summary.scheduledLots} 批 · 未排入 ${d.summary.unscheduledLots} 批` +
+      ` &nbsp; <button class="success mini" onclick="confirmTrial()">✅ 确认整份试排</button>`;
+    $('trialProps').innerHTML = d.proposals.map(p => `
+      <div class="prop">
+        <h3>${p.proposalKey} · ${p.furnaceNo} · ${p.recipeCode} · ${p.strategy}</h3>
+        <div class="muted">${fmt(p.plannedStart)} → ${fmt(p.plannedEnd)}（${p.durationMinutes} 分钟）
+          ｜ ${p.totalWafers}/${p.capacityWafers} 片 · 利用率 ${p.utilizationPct}%</div>
+        <div class="ratio"><i style="width:${p.utilizationPct}%"></i></div>
+        <table><tr><th>批次</th><th>片数</th><th>就绪</th><th>截止</th><th>消耗等待</th><th>剩余余量</th></tr>
+        ${p.lots.map(l => `<tr><td>${l.lotNo}</td><td>${l.waferCount}</td><td>${fmt(l.readyAt)}</td>
+          <td>${fmt(l.deadline)}</td><td>${l.consumedWaitMinutes}m</td>
+          <td class="${l.waitMarginMinutes < 2 ? 'err' : 'ok'}">${l.waitMarginMinutes}m</td></tr>`).join('')}
+        </table>
+        <ul class="why">${p.rationale.map(r => `<li>${r}</li>`).join('')}</ul>
+      </div>`).join('') || '<p class="muted">无可行炉次</p>';
+    $('trialUnsched').innerHTML = d.unscheduled.length ? `
+      <h2 style="margin-top:10px">未排入原因</h2>
+      <table><tr><th>批次</th><th>原因码</th><th>说明</th><th>细节</th></tr>
+      ${d.unscheduled.map(u => `<tr><td>${u.lotNo}</td><td class="err">${u.reasonCode}</td>
+        <td>${u.reason}</td><td class="muted">${u.detail||''}</td></tr>`).join('')}</table>` : '';
+  } catch (e) {}
+}
+
+async function confirmTrial() {
+  if (!LAST_TRIAL_NO) return;
+  try {
+    const d = await api('POST', '/api/scheduling/confirmations', { trialNo: LAST_TRIAL_NO });
+    toast('已确认炉次：' + d.runNos.join(', '));
+    loadSchedRuns(); loadRuns();
+  } catch (e) {}
+}
+
+async function loadSchedRuns() {
+  const st = $('runStatus').value;
+  try {
+    const runs = await api('GET', '/api/scheduling/runs?status=' + st);
+    $('schedRuns').innerHTML = runs.map(r => `
+      <div style="border-bottom:1px solid var(--line);padding:8px 2px">
+        <b>${r.runNo}</b> <span class="tag t-${r.status}">${r.status}</span>
+        <div class="muted">${r.furnaceNo} · ${r.recipeCode} · ${fmt(r.plannedStart)}~${fmt(r.plannedEnd)}
+          · ${r.lotCount||''}批/${r.totalWafers||''}片</div>
+        ${r.status === 'CONFIRMED' ? `<div class="pill-actions">
+          <button class="mini warn" onclick="reschedule('${r.runNo}')">改排</button>
+          <button class="mini danger" onclick="cancelRun('${r.runNo}')">取消</button></div>` : ''}
+      </div>`).join('') || '<p class="muted">无炉次</p>';
+  } catch (e) {}
+}
+
+async function reschedule(runNo) {
+  const v = prompt('输入新的计划开工时间（ISO，如 2026-11-30T09:00:00+08:00）');
+  if (!v) return;
+  const reason = prompt('改排原因', '人工调整');
+  try { await api('POST', `/api/scheduling/runs/${runNo}/reschedule`,
+      { newPlannedStart: v, reason: reason || '人工调整' });
+    toast('改排成功'); loadSchedRuns();
+  } catch (e) {}
+}
+async function cancelRun(runNo) {
+  const reason = prompt('取消原因', '调度取消');
+  if (reason === null) return;
+  try { await api('POST', `/api/scheduling/runs/${runNo}/cancel`, { reason });
+    toast('已取消'); loadSchedRuns();
+  } catch (e) {}
+}
+
+// --------------------------------------------------------------- 设备端
+async function loadRuns() {
+  if (!TOKEN) { $('runCards').innerHTML = '<p class="muted">请先使用机台账号 operator/operator123 登录。</p>'; return; }
+  let runs = [];
+  try {
+    for (const s of ['CONFIRMED','CLAIMED','RUNNING']) {
+      runs = runs.concat(await api('GET', '/api/scheduling/runs?status=' + s));
+    }
+  } catch (e) { return; }
+  if (!runs.length) { $('runCards').innerHTML = '<p class="muted">当前没有待处理/在制炉次。可到“调度”页试排确认。</p>'; return; }
+  const details = await Promise.all(runs.map(r => api('GET', '/api/scheduling/runs/' + r.runNo)));
+  $('runCards').innerHTML = details.map(r => {
+    const rc = RECEIPTS[r.runNo] || (RECEIPTS[r.runNo] = {});
+    return `<div class="prop">
+      <h3>${r.runNo} <span class="tag t-${r.status}">${r.status}</span></h3>
+      <div class="muted">炉管 ${r.furnaceNo} · 配方 ${r.recipeCode} · 计划 ${fmt(r.plannedStart)} ~ ${fmt(r.plannedEnd)}
+        ${r.equipmentNo ? '· 设备 ' + r.equipmentNo : ''}</div>
+      <table style="margin:6px 0"><tr><th>批次</th><th>片数</th><th>截止</th><th>等待余量</th><th>绑定状态</th></tr>
+        ${(r.lots||[]).map(l => `<tr><td>${l.lotNo}</td><td>${l.waferCount}</td><td>${fmt(l.deadline)}</td>
+          <td>${l.waitMarginMinutes}m</td><td><span class="tag t-${l.status}">${l.status}</span>
+          ${l.disposition ? '· ' + l.disposition : ''}</td></tr>`).join('')}</table>
+      <div class="pill-actions">
+        ${r.status==='CONFIRMED' ? `<button class="primary mini" onclick="claim('${r.runNo}')">领取</button>`:''}
+        ${r.status==='CLAIMED' ? `<button class="success mini" onclick="startRun('${r.runNo}',false)">开工(新回执)</button>
+          <button class="mini" onclick="startRun('${r.runNo}',true)">重传同一开工回执</button>`:''}
+        ${r.status==='RUNNING' ? `<button class="success mini" onclick="completeRun('${r.runNo}',false)">完工(新回执)</button>
+          <button class="mini" onclick="completeRun('${r.runNo}',true)">重传同一完工回执</button>`:''}
+      </div>
+      ${rc.start ? `<div class="muted">开工回执：${rc.start}</div>`:''}
+      ${rc.complete ? `<div class="muted">完工回执：${rc.complete}</div>`:''}
+    </div>`;
+  }).join('');
+}
+
+function newRcpt(prefix) { return prefix + '-' + Date.now() + '-' + Math.floor(Math.random()*1e4); }
+
+async function claim(runNo) {
+  try { const d = await api('POST', `/api/equipment/runs/${runNo}/claim`, {});
+    toast(d.message); loadRuns();
+  } catch (e) { loadRuns(); }
+}
+async function startRun(runNo, replay) {
+  const rc = RECEIPTS[runNo] || (RECEIPTS[runNo] = {});
+  if (!replay || !rc.start) rc.start = newRcpt('RCS');
+  try {
+    const d = await api('POST', `/api/equipment/runs/${runNo}/start`, { receiptNo: rc.start });
+    toast((d.duplicate ? '【重传】' : '') + d.message); loadRuns();
+  } catch (e) { loadRuns(); }
+}
+async function completeRun(runNo, replay) {
+  const rc = RECEIPTS[runNo] || (RECEIPTS[runNo] = {});
+  if (!replay || !rc.complete) rc.complete = newRcpt('RCC');
+  try {
+    const d = await api('POST', `/api/equipment/runs/${runNo}/complete`, { receiptNo: rc.complete });
+    toast((d.duplicate ? '【重传】' : '') + d.message); loadRuns();
+  } catch (e) { loadRuns(); }
+}
+
+// --------------------------------------------------------------- 质量
+async function doFreeze() {
+  try { await api('POST', `/api/quality/lots/${$('fz-lot').value.trim()}/freeze`,
+      { reason: $('fz-reason').value || '抽检异常' });
+    toast('已冻结'); loadHolds();
+  } catch (e) {}
+}
+async function doPause() {
+  try { await api('POST', `/api/quality/lots/${$('ps-lot').value.trim()}/pause`,
+      { reason: $('ps-reason').value || '运行中异常' });
+    toast('已炉内暂停'); loadHolds(); loadRuns();
+  } catch (e) {}
+}
+async function loadHolds() {
+  if (!TOKEN) { $('holds').innerHTML = '<p class="muted">请用 quality/quality123 登录。</p>'; return; }
+  try {
+    const hs = await api('GET', '/api/quality/holds?status=OPEN');
+    $('holds').innerHTML = hs.length ? `<table>
+      <tr><th>质量单号</th><th>类型</th><th>批次</th><th>原因</th><th>处置</th></tr>
+      ${hs.map(h => `<tr><td>${h.holdNo}</td><td>${h.holdType}</td><td>#${h.lotId}</td><td>${h.reason}</td>
+        <td><select id="dc-${h.holdNo}">
+          <option>RELEASE</option><option>CONCESSION</option><option>REWORK</option><option>SCRAP</option>
+        </select>
+        <input id="dn-${h.holdNo}" placeholder="处置说明" style="width:130px"/>
+        <button class="mini success" onclick="disposition('${h.holdNo}')">提交</button></td></tr>`).join('')}
+    </table>` : '<p class="muted">没有 OPEN 质量单</p>';
+  } catch (e) {}
+}
+async function disposition(holdNo) {
+  const decision = $('dc-' + holdNo).value;
+  const note = $('dn-' + holdNo).value;
+  try { await api('POST', `/api/quality/holds/${holdNo}/disposition`, { decision, note });
+    toast('处置完成: ' + decision); loadHolds(); loadRuns();
+  } catch (e) {}
+}
+
+// --------------------------------------------------------------- 查询
+function showJson(v) { $('q-out').textContent = JSON.stringify(v, null, 2); }
+async function qHistory() { try { showJson(await api('GET', `/api/lots/${$('q-lot').value.trim()}/history`)); } catch(e){} }
+async function qOrder() { try { showJson(await api('GET', `/api/orders/${$('q-order').value.trim()}/progress`)); } catch(e){} }
+async function qOcc() { try { showJson(await api('GET', `/api/furnaces/${$('q-furnace').value.trim()}/occupancy`)); } catch(e){} }
+async function qLots(st) { try { showJson(await api('GET', `/api/lots?dispatchStatus=${st}`)); } catch(e){} }
+async function qTodos() { try { showJson(await api('GET', '/api/todos?status=ALL')); } catch(e){} }
+async function loadDashboard() {
+  if (!TOKEN) return;
+  try { const d = await api('GET', '/api/dashboard');
+    const lc = d.lotCountsByStatus || {}, rc = d.runCountsByStatus || {};
+    $('dash').innerHTML = `
+      <div class="k"><b>${d.openTodos}</b>OPEN 异常待办</div>
+      <div class="k"><b>${d.openQualityHolds}</b>OPEN 质量单</div>
+      <div class="k"><b>${(d.occupiedFurnaces||[]).length}</b>占用炉管</div>
+      <div class="k"><b>${lc.READY||0}</b>READY 批次</div>
+      <div class="k"><b>${lc.PAUSED_HELD||0}</b>暂停在炉</div>
+      <div class="k"><b>${rc.RUNNING||0}</b>RUNNING 炉次</div>`;
+  } catch (e) {}
+}
+
+function fmt(s) { return s ? s.replace('T', ' ').replace(/\.\d+/, '').replace(/\+08:00/, ' +08') : '-'; }
+
+renderWho();
+if (TOKEN) initData();
+timer = setInterval(() => {
+  if (!$('tab-equip').classList.contains('hide') && TOKEN) loadRuns();
+}, 5000);
+</script>
+</body>
+</html>
